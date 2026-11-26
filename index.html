@@ -1,0 +1,627 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>South Sinai GeoTour</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@500;700;800&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: full-bleed vector atlas on canvas; chapter cards scroll over it on the inline-start side (right in RTL),
+   the camera flies between chapters. No tiles: the province is drawn from its own boundaries. */
+:root{
+  --bg:#dfeaf0; --ink:#0f2233; --muted:#52687a; --card:rgba(255,255,255,.94); --line:rgba(16,36,79,.14);
+  --accent:#0f6f9c; --deep:#10244f; --gold:#c9921f; --gold-ink:#8a5f0c;
+  --sea:#c3dbe7; --land:#efe7d3; --hl:#e2b95c; --edge:#7f93a0; --grid:rgba(16,36,79,.09);
+  --label:#10244f; --halo:rgba(255,255,255,.88); --c0:#e4eef4; --c1:#1d4d8c; --soft:rgba(16,36,79,.06);
+  --f:'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;
+  --fd:'Noto Kufi Arabic','IBM Plex Sans Arabic',Tahoma,sans-serif;
+  --fl:'Unbounded','Segoe UI',Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#07122b; --ink:#e6eef6; --muted:#9db2c5; --card:rgba(11,25,56,.93); --line:rgba(190,215,240,.17);
+    --accent:#6cc0ee; --deep:#e6eef6; --gold:#e3b04b; --gold-ink:#e8bb62;
+    --sea:#09193a; --land:#27334f; --hl:#b98a22; --edge:#5f7399; --grid:rgba(160,190,230,.09);
+    --label:#e8eef7; --halo:rgba(7,18,43,.88); --c0:#203862; --c1:#62b8ec; --soft:rgba(190,215,240,.08);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#07122b; --ink:#e6eef6; --muted:#9db2c5; --card:rgba(11,25,56,.93); --line:rgba(190,215,240,.17);
+  --accent:#6cc0ee; --deep:#e6eef6; --gold:#e3b04b; --gold-ink:#e8bb62;
+  --sea:#09193a; --land:#27334f; --hl:#b98a22; --edge:#5f7399; --grid:rgba(160,190,230,.09);
+  --label:#e8eef7; --halo:rgba(7,18,43,.88); --c0:#203862; --c1:#62b8ec; --soft:rgba(190,215,240,.08);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);font-size:15px;line-height:1.75;direction:rtl;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button{font-family:inherit;cursor:pointer}
+
+#stage{position:fixed;inset:0;background:var(--sea);z-index:0}
+#map{display:block;width:100%;height:100%;touch-action:pan-y}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-family:var(--fd);font-weight:500}
+
+/* header */
+#top{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:12px;
+  padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background:linear-gradient(180deg,#0b1c44,#10244f);color:#fff;border-bottom:3px solid var(--gold)}
+#top img{width:38px;height:38px;border-radius:50%;background:#fff;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.brand{min-width:0;line-height:1.2}
+.brand b{display:block;font-family:var(--fl);font-weight:700;font-size:13px;letter-spacing:.07em;white-space:nowrap}
+.brand span{display:block;font-family:var(--fd);font-weight:500;font-size:12px;color:#ecd596;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav{margin-inline-start:auto;display:flex;align-items:center;gap:8px;flex:none}
+.nav .cnt{font-family:var(--fl);font-size:11px;letter-spacing:.04em;color:#cfe0ee;min-width:44px;text-align:center;direction:ltr}
+.nav button{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;padding:0}
+.nav button:hover{background:rgba(255,255,255,.2)}
+.nav button:disabled{opacity:.35;cursor:default}
+.nav svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#bar{position:absolute;left:0;bottom:-3px;height:3px;width:0;background:#fff;opacity:.85}
+
+#legend{position:fixed;z-index:10;display:flex;flex-wrap:wrap;gap:6px;
+  top:calc(64px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));max-width:min(520px,48vw);pointer-events:none}
+#legend span{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12px;line-height:1.6;color:var(--ink)}
+#legend i{width:10px;height:10px;display:inline-block;flex:none}
+#legend .c{border-radius:50%} #legend .s{border-radius:2px} #legend .d{transform:rotate(45deg);border-radius:1px;width:9px;height:9px} #legend .t{width:0;height:0;background:none!important;border-inline:5px solid transparent;border-bottom:9px solid var(--lc)} #legend .r{border-radius:50%;background:none!important;border:2px solid var(--lc);width:11px;height:11px} #legend .g{border-radius:3px;width:14px;height:10px}
+
+#tip{position:fixed;z-index:30;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;line-height:1.5;max-width:260px;box-shadow:0 6px 20px rgba(8,20,48,.25)}
+#tip small{display:block;color:var(--muted);font-size:11.5px}
+#tip b{font-weight:600;display:block;direction:auto;unicode-bidi:plaintext;text-align:start}
+
+/* story column */
+#story{position:relative;z-index:5;pointer-events:none;padding-top:calc(64px + env(safe-area-inset-top,0px))}
+.chapter{min-height:100svh;display:flex;align-items:center;margin-top:-64px;
+  padding-block:calc(64px + 28px) 28px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.chapter:first-child{margin-top:0}
+.card{pointer-events:auto;width:min(430px,100%);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px 24px;
+  box-shadow:0 14px 40px rgba(8,22,52,.22);backdrop-filter:blur(8px);opacity:.55;transform:translateY(8px);
+  transition:opacity .5s ease,transform .5s ease}
+.chapter.on .card{opacity:1;transform:none}
+.kicker{font-family:var(--fd);font-weight:500;font-size:12.5px;color:var(--gold-ink);margin:0 0 4px;letter-spacing:.02em}
+.card h2{font-family:var(--fd);font-weight:800;font-size:clamp(22px,2.6vw,28px);line-height:1.45;margin:0 0 10px;color:var(--deep);text-wrap:balance}
+.card p{margin:0 0 12px;color:var(--ink)}
+.card p:last-child{margin-bottom:0}
+.hint{display:flex;align-items:center;gap:8px;margin-top:14px;color:var(--muted);font-size:13px}
+.hint svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cover h2{font-size:clamp(28px,3.6vw,40px);line-height:1.35}
+.cover .stats{grid-template-columns:1fr 1fr}
+.cover .logo{width:84px;height:84px;border-radius:50%;display:block;margin:0 0 12px;box-shadow:0 0 0 3px var(--line)}
+.cover .en{font-family:var(--fl);font-weight:700;font-size:12px;letter-spacing:.12em;color:var(--accent);margin:0 0 6px;direction:ltr;text-align:right}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:14px 0 0;padding:0}
+.stats div{background:var(--soft);border-radius:10px;padding:9px 12px;min-width:0}
+.stats dt{font-size:12px;color:var(--muted);line-height:1.5;margin:0}
+.stats dd{margin:2px 0 0;font-family:var(--fl);font-weight:500;font-size:19px;color:var(--deep);direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+
+.bars{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:7px}
+.bars li{display:grid;grid-template-columns:78px 1fr 58px;align-items:center;gap:8px;font-size:13px}
+.bars .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bars .t{height:9px;border-radius:5px;background:var(--soft);overflow:hidden;direction:rtl}
+.bars .t i{display:block;height:100%;background:var(--accent);border-radius:5px}
+.bars .v{font-family:var(--fl);font-size:11.5px;color:var(--muted);direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.bars li.top .t i{background:var(--gold)}
+
+.seg{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:14px 0 8px;direction:rtl}
+.seg i{display:block;height:100%}
+.key{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px}
+.key li{display:flex;align-items:center;gap:8px}
+.key li i{width:12px;height:12px;border-radius:3px;flex:none}
+.key li b{margin-inline-start:auto;font-family:var(--fl);font-weight:500;font-size:11.5px;direction:ltr;color:var(--muted);font-variant-numeric:tabular-nums}
+.note{font-size:12.5px;color:var(--muted);margin-top:12px!important;line-height:1.65}
+.team{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 12px;font-size:13px}
+.team li{padding-block:2px}
+.credits{font-size:12.5px;color:var(--muted);margin-top:12px!important}
+.btn{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:9px 16px;border-radius:999px;border:0;background:var(--deep);color:var(--bg);font-weight:600;font-size:14px}
+:root[data-theme="dark"] .btn{color:#07122b}
+
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{color:#07122b}}
+
+@media (max-width:720px){
+  .brand span{display:none}
+  #legend{max-width:calc(100vw - 32px);top:calc(60px + env(safe-area-inset-top,0px))}
+  #legend span{font-size:11.5px;padding:2px 8px}
+  .chapter{align-items:flex-end;padding-block:calc(64px + 20px) 14px}
+  .card{padding:16px 18px 18px;border-radius:14px;font-size:14.5px;line-height:1.7}
+  .card h2{font-size:21px;margin-bottom:6px}
+  .stats{gap:8px}.stats dd{font-size:16px}
+  .cover .logo{display:none}
+  .cover .stats{grid-template-columns:repeat(4,1fr)}
+  .cover .stats div{padding:7px 8px}.cover .stats dt{font-size:11px}.cover .stats dd{font-size:14px}
+  .cover h2{font-size:25px}
+  .bars li{grid-template-columns:66px 1fr 52px;font-size:12.5px}
+}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+
+<div id="stage" aria-hidden="false">
+  <canvas id="map" role="img" aria-label="خريطة جنوب سيناء تتغير مع كل فصل من فصول القصة"></canvas>
+  <div id="loading">جارٍ تحميل الخريطة…</div>
+</div>
+
+<header id="top">
+  <img src="logo.jpg" alt="شعار South Sinai GeoTour" width="38" height="38">
+  <div class="brand"><b>SOUTH SINAI GEOTOUR</b><span id="curTitle">سيناء من منظور جغرافي سياحي</span></div>
+  <div class="nav">
+    <button id="prev" type="button" aria-label="الفصل السابق"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+    <span class="cnt" id="cnt">1 / 14</span>
+    <button id="next" type="button" aria-label="الفصل التالي"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+  <div id="bar"></div>
+</header>
+
+<div id="legend" aria-label="دليل الرموز"></div>
+<div id="tip" hidden></div>
+<main id="story"></main>
+
+<script>
+document.documentElement.setAttribute('dir','rtl');document.documentElement.setAttribute('lang','ar');
+
+/* ============ constants ============ */
+const KX=Math.cos(28.8*Math.PI/180);
+const PX=(lon)=>lon*KX, PY=(lat)=>-lat;
+const fmt=n=>Number(n).toLocaleString('en-US');
+const f1=n=>(Math.round(n*10)/10).toLocaleString('en-US');
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const REDUCE=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* type: [Arabic name, color, group, shape] */
+const T={
+  beach:['شاطئ','#0aa5c9','t','c'], historical:['موقع تاريخي','#c4483f','t','s'], religious:['موقع ديني','#8a5cd6','t','d'],
+  mountain:['جبل','#9a6f45','t','t'], protected:['محمية طبيعية','#2f9e57','t','c'], wadi:['وادٍ','#e0a800','t','r'],
+  hotel:['فندق','#f28c1e','s','c'], camp:['مخيم','#7cb342','s','c'], diving:['مركز غوص','#2f86e0','s','c'],
+  company:['شركة سياحة','#1aa391','s','c'], restaurant:['مطعم','#e64a19','s','c'], bazaar:['بازار','#b8843a','s','c'],
+  market:['سوق','#d6457f','s','c'], bank:['بنك','#6d8594','s','c'], hospital:['مستشفى','#e03a3a','s','c'],
+  ambulance:['إسعاف','#ff6b6b','s','c'], airport:['مطار/ميناء','#3f6fd1','s','c'], airline:['طيران','#7c8be0','s','c']
+};
+const SUIT_COL={2:'#d73027',3:'#fdae61',4:'#a6d96a',5:'#1a9641'};
+const SUIT_NM={2:'الفئة 2 · الأقل ملاءمة',3:'الفئة 3 · متوسطة',4:'الفئة 4 · عالية',5:'الفئة 5 · الأعلى ملاءمة'};
+const TEAM=['سلمى أشرف محمد نجيب','حبيبة محمد أبو الحسن','إسراء حسين عطا','شهد يحيى غريب','روان فيصل محمد','ولاء عصام محمود','أسماء طارق','منة الله عوض'];
+
+/* district index in data.dist */
+const DI={abuRadis:0,tor:1,dahab:2,nuweiba:3,sudr:4,katrin:5,sharm:6,taba:7};
+
+let DATA=null, CH=[], TH={}, ctx, W=0,H=0,DPR=1, SC0=1, suitImg=null;
+const cam={x:0,y:0,ls:0}, camT={x:0,y:0,ls:0};
+const state={dim:0,dlabA:0,active:0, alpha:{}, hl:[], dlab:[], choro:0, prot:0, suit:0, lab:[]};
+let pad={l:40,r:40,t:80,b:40};
+let hover=null, MAXPOP=1;
+
+/* ============ chapters ============ */
+function buildChapters(){
+  const d=DATA.dist, S=DATA.svc, TR=DATA.tour;
+  const totPop=d.reduce((a,x)=>a+x.pop,0), totArea=d.reduce((a,x)=>a+x.area,0);
+  const cc=(arr,f)=>arr.reduce((m,x)=>{const k=f(x);m[k]=(m[k]||0)+1;return m},{});
+  const byCity=cc(S,x=>x[4]);
+  const cnt=(t,city)=>S.filter(x=>x[0]===t&&x[4]===city).length;
+  const sharm=byCity['Sharm El-Sheikh'], dahab=byCity['Dahab'];
+  const wadis=TR.filter(x=>x[0]==='wadi').length, hist=TR.filter(x=>x[0]==='historical').length;
+  const relKat=TR.filter(x=>x[0]==='religious'&&x[4]==='Saint Catherine').length;
+  const mtn=TR.filter(x=>x[0]==='mountain').length;
+  const protArea=DATA.prot.reduce((a,p)=>a+p.area,0);
+  const sa=DATA.suit.area, saTot=Object.values(sa).reduce((a,b)=>a+b,0), hi=sa[4]+sa[5];
+  const stats=a=>`<dl class="stats">${a.map(([v,l])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+
+  const popRows=[...d].sort((a,b)=>b.pop-a.pop), maxPop=popRows[0].pop;
+  const popBars=`<ul class="bars">${popRows.map((x,i)=>`<li class="${i===0?'top':''}"><span class="n">${x.ar}</span><span class="t"><i style="width:${Math.max(2,x.pop/maxPop*100)}%"></i></span><span class="v">${fmt(x.pop)}</span></li>`).join('')}</ul>`;
+
+  const cityRows=[['شرم الشيخ','Sharm El-Sheikh'],['دهب','Dahab'],['نويبع','Nuweiba'],['طابا','Taba'],['رأس سدر','Ras Sudr'],['سانت كاترين','Saint Catherine'],['الطور','El-Tor'],['أبو زنيمة','Abu Zenima'],['أبو رديس','Abu Rudeis']]
+    .map(([a,e])=>[a,byCity[e]||0]), maxSv=cityRows[0][1];
+  const svBars=`<ul class="bars">${cityRows.map((r,i)=>`<li class="${i<2?'top':''}"><span class="n">${r[0]}</span><span class="t"><i style="width:${Math.max(2,r[1]/maxSv*100)}%"></i></span><span class="v">${fmt(r[1])}</span></li>`).join('')}</ul>`;
+
+  const suitSeg=`<div class="seg" role="img" aria-label="توزيع مساحة المحافظة حسب فئات الملاءمة">${[2,3,4,5].map(k=>`<i style="width:${sa[k]/saTot*100}%;background:${SUIT_COL[k]}"></i>`).join('')}</div>
+   <ul class="key">${[2,3,4,5].map(k=>`<li><i style="background:${SUIT_COL[k]}"></i>${SUIT_NM[k]}<b>${fmt(Math.round(sa[k]))} km²</b></li>`).join('')}</ul>`;
+
+  CH=[
+  {cover:1,short:'الغلاف',kicker:'ستوري ماب',en:'SOUTH SINAI GEOTOUR',title:'جنوب سيناء من منظور جغرافي سياحي',
+   html:`<p>ثمانية أقسام إدارية بين خليجي السويس والعقبة، تجمع الشعاب المرجانية والجبال والأديرة والوديان. تابع الخريطة فصلًا فصلًا، وحرّك المؤشر فوق أي نقطة لتعرف اسمها.</p>`+
+        stats([['8','أقسام إدارية'],[fmt(Math.round(totArea)),'كم² مساحة'],[fmt(totPop),'نسمة (2024)'],[fmt(TR.length+S.length),'موقع وخدمة']])+
+        `<div class="hint"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>مرّر للأسفل لبدء الجولة</div>`,
+   view:[[27.62,32.45],[30.0,35.05]], dlab:'name', layers:{}, hl:[], labels:[]},
+
+  {short:'الأقسام',kicker:'الفصل 1 · السكان',title:'ثمانية أقسام وكثافة منخفضة',
+   html:`<p>يقيم في المحافظة ${fmt(totPop)} نسمة على ${fmt(Math.round(totArea))} كم²، أي نحو ${f1(totPop/totArea)} شخص في الكيلومتر المربع. الطور أكبر الأقسام سكانًا، بينما يسكن طابا 849 شخصًا فقط.</p>`+popBars+
+        `<p class="note">الكثافة الأعلى في طابا (10.7) والطور (10.6) نسمة لكل كم². الألوان على الخريطة تتدرّج مع عدد السكان.</p>`,
+   view:[[27.62,32.45],[30.0,35.05]], dlab:'pop', choro:1, layers:{}, hl:[], labels:[]},
+
+  {short:'شرم الشيخ',kicker:'الفصل 2 · الجنوب',title:'شرم الشيخ: العاصمة السياحية',
+   html:`<p>يضم قسم شرم الشيخ ${fmt(sharm)} خدمة سياحية من أصل ${fmt(S.length)}، أي أكثر من نصف خدمات المحافظة. من رأس محمد غربًا إلى خليج القروش شمالًا شرقًا، تصطف الشواطئ على الطرف الجنوبي لسيناء.</p>`+
+        stats([[fmt(sharm),'خدمة سياحية'],[fmt(cnt('hotel','Sharm El-Sheikh')),'فندقًا'],[fmt(cnt('diving','Sharm El-Sheikh')),'مركز غوص']]),
+   view:[[27.68,34.12],[28.3,34.58]], dlab:'', hl:[DI.sharm], layers:{beach:1,hotel:.85,diving:.95},
+   labels:[[27.916,34.330,'خليج نعمة',{s:'r',dx:8,dy:-8,pulse:1}],[27.722,34.254,'رأس محمد',{s:'r',dx:8,dy:0}],[27.858,34.291,'شرم المايا',{s:'l',dx:-8,dy:6}],[27.962,34.400,'خليج القروش',{s:'r',dx:8,dy:-6}],[28.121,34.442,'نبق',{s:'r',dx:8,dy:0}]]},
+
+  {short:'المحميات',kicker:'الفصل 3 · الطبيعة',title:'خمس محميات طبيعية',
+   html:`<p>تغطي المحميات الخمس نحو ${fmt(Math.round(protArea))} كم²، أي حوالي ${Math.round(protArea/totArea*100)}% من مساحة المحافظة. أقدمها رأس محمد (1983)، وأكبرها سانت كاترين (4,412 كم²). تحمي الشعاب المرجانية والمانجروف والنباتات الجبلية النادرة والتكوينات الجيولوجية.</p>`+
+        `<ul class="key" style="margin-top:12px">${[...DATA.prot].sort((a,b)=>b.area-a.area).map(p=>`<li><i style="background:#2f9e57;border-radius:50%"></i>${PN[p.n]||p.n}<b>${f1(p.area)} km²</b></li>`).join('')}</ul>`+
+        `<p class="note">الدوائر مكافئة لمساحة كل محمية وتقريبية، ولا تمثل حدودها الفعلية.</p>`,
+   view:[[27.62,32.45],[30.0,35.05]], dlab:'', prot:1, hl:[], layers:{protected:1}, labels:[]},
+
+  {short:'دهب',kicker:'الفصل 4 · الخليج',title:'دهب: غوص من الشاطئ',
+   html:`<p>تتركز في دهب ${cnt('diving','Dahab')} مركز غوص و${cnt('camp','Dahab')} مخيمًا على شريط ساحلي ضيق. الثقب الأزرق ومسبط ولاجونا نقاط مرجعية على الشاطئ، وإلى الشمال تبدأ محمية أبو جلوم.</p>`+
+        stats([[fmt(cnt('diving','Dahab')),'مركز غوص'],[fmt(cnt('camp','Dahab')),'مخيمًا'],[fmt(cnt('hotel','Dahab')),'فندقًا']]),
+   view:[[28.38,34.3],[28.95,34.75]], dlab:'', hl:[DI.dahab], layers:{beach:1,diving:.95,camp:.9,hotel:.8,protected:1},
+   labels:[[28.567,34.533,'الثقب الأزرق',{s:'r',dx:8,dy:-6,pulse:1}],[28.493,34.515,'مسبط والفنار',{s:'r',dx:9,dy:3}],[28.472,34.507,'لاجونا',{s:'r',dx:9,dy:10}],[28.667,34.567,'أبو جلوم',{s:'r',dx:8,dy:0}],[28.484,34.470,'وادي الطويلة',{s:'l',dx:-8,dy:0}]]},
+
+  {short:'نويبع',kicker:'الفصل 5 · الخليج',title:'نويبع: عاصمة المخيمات',
+   html:`<p>في نويبع ${cnt('camp','Nuweiba')} مخيمًا، وهو أعلى رقم بين الأقسام، مقابل ${cnt('hotel','Nuweiba')} فندقًا فقط. يفتح الساحل هنا على وديان ملونة مثل وادي وتير والوادي الملون، فتصبح المدينة قاعدة للرحلات البرية والتخييم.</p>`+
+        stats([[fmt(cnt('camp','Nuweiba')),'مخيمًا'],[fmt(cnt('hotel','Nuweiba')),'فندقًا'],[fmt(TR.filter(x=>x[0]==='wadi'&&x[4]==='Nuweiba').length),'وديان مسجلة']]),
+   view:[[28.8,34.35],[29.4,34.85]], dlab:'', hl:[DI.nuweiba], layers:{camp:.95,hotel:.85,wadi:1,beach:.9,historical:1},
+   labels:[[29.031,34.66,'نويبع',{s:'r',dx:9,dy:-6,pulse:1}],[29.002,34.686,'وادي وتير',{s:'r',dx:9,dy:8}],[28.857,34.546,'الوادي الملون',{s:'l',dx:-9,dy:0}],[29.164,34.692,'رأس شيطان',{s:'r',dx:9,dy:0}],[28.98,34.471,'وادي غزالة',{s:'l',dx:-9,dy:0}]]},
+
+  {short:'طابا',kicker:'الفصل 6 · الشمال الشرقي',title:'طابا: الأصغر مساحة',
+   html:`<p>طابا أصغر الأقسام مساحة (79.6 كم²) وأقلها سكانًا (849)، وعند ساحلها تقع جزيرة فرعون وقلعة صلاح الدين البحرية. وتحمل اسمها محمية طبيعية مساحتها 2,978 كم²، وبالقرب منها الوادي المغلق ونقوش جبل سبخة.</p>`+
+        stats([['79.6','كم² مساحة'],['849','نسمة'],[fmt(cnt('hotel','Taba')),'فندقًا']]),
+   view:[[29.3,34.62],[29.58,34.98]], dlab:'', hl:[DI.taba], layers:{historical:1,beach:1,wadi:1,hotel:.85,camp:.9,protected:1},
+   labels:[[29.464,34.860,'جزيرة فرعون وقلعة صلاح الدين',{s:'l',dx:-9,dy:-12,pulse:1}],[29.412,34.821,'الوادي المغلق',{s:'l',dx:-9,dy:6}],[29.493,34.896,'نقوش جبل سبخة',{s:'l',dx:-8,dy:6}],[29.380,34.802,'طابا هايتس',{s:'l',dx:-9,dy:12}]]},
+
+  {short:'الوديان',kicker:'الفصل 7 · البر',title:`${wadis} وادٍ بين الجبل والبحر`,
+   html:`<p>الوديان من أكثر مقومات المحافظة انتشارًا: ${wadis} وادٍ مسجلًا، من رأس سدر شمالًا إلى شرم الشيخ جنوبًا. هي مسارات طبيعية بين الجبال والساحل، وتصلح لرحلات السفاري والمشي والتخييم.</p>`+
+        stats([[fmt(wadis),'وادٍ مسجلًا'],[fmt(TR.filter(x=>x[0]==='wadi'&&/Saint Catherine|St\. Catherine/.test(x[4])).length),'في سانت كاترين'],[fmt(TR.filter(x=>x[0]==='wadi'&&x[4]==='Nuweiba').length),'في نويبع']]),
+   view:[[27.65,32.7],[29.9,35.05]], dlab:'', hl:[], layers:{wadi:1}, labels:[]},
+
+  {short:'سانت كاترين',kicker:'الفصل 8 · الجبال',title:'سانت كاترين: قمم وأديرة',
+   html:`<p>في قلب المحافظة تقف قمم جبل كاترين وجبل موسى حول دير سانت كاترين، المدرج على قائمة التراث العالمي لليونسكو. تضم البيانات ${mtn} جبال و${relKat} موقعًا دينيًا في هذا القسم الذي يسكنه 5,002 شخص.</p>`+
+        stats([[fmt(mtn),'جبال'],[fmt(relKat),'موقعًا دينيًا'],['4,412','كم² محمية']]),
+   view:[[28.2,33.62],[28.78,34.3]], dlab:'', hl:[DI.katrin], layers:{mountain:1,religious:1,wadi:.9,historical:.8,protected:1},
+   labels:[[28.555,33.975,'دير سانت كاترين',{s:'r',dx:9,dy:-8,pulse:1}],[28.539,33.975,'جبل موسى',{s:'r',dx:9,dy:8}],[28.510,33.955,'جبل كاترين',{s:'l',dx:-9,dy:10}],[28.623,33.854,'الوادي المقدس',{s:'l',dx:-9,dy:-4}],[28.715,33.622,'وادي فيران',{s:'r',dx:9,dy:0}]]},
+
+  {short:'سيناء القديمة',kicker:'الفصل 9 · التاريخ',title:'سيناء القديمة: نقوش ومناجم',
+   html:`<p>${hist} موقعًا تاريخيًا وأثريًا موزعة بين الساحل والوديان. في سرابيط الخادم معبد حتحور ومناجم الفيروز، وفي وادي المغارة ووادي المكتب نقوش قديمة، وفي وادي فيران أطلال دير ومواقع مسيحية مبكرة، إضافة إلى مقابر النواميس السابقة للتاريخ.</p>`+
+        stats([[fmt(hist),'موقعًا تاريخيًا'],[fmt(TR.filter(x=>x[0]==='religious').length),'موقعًا دينيًا']]),
+   view:[[28.55,33.2],[29.15,34.0]], dlab:'', hl:[], layers:{historical:1,religious:.8,wadi:.5},
+   labels:[[29.037,33.459,'سرابيط الخادم',{s:'r',dx:9,dy:-4,pulse:1}],[28.899,33.373,'وادي المغارة',{s:'l',dx:-9,dy:0}],[28.711,33.664,'وادي المكتب',{s:'r',dx:9,dy:6}],[28.715,33.622,'وادي فيران',{s:'l',dx:-9,dy:-4}],[28.879,33.513,'نواميس وادي حوش',{s:'l',dx:-9,dy:2}],[28.883,33.683,'رأس بدران',{s:'r',dx:9,dy:-2}]]},
+
+  {short:'خليج السويس',kicker:'الفصل 10 · الساحل الغربي',title:'خليج السويس: الطور ورأس سدر',
+   html:`<p>على الساحل الغربي يقع أكبر قسمين سكانًا: الطور (47,724) ورأس سدر (18,535). في الطور ميناء تاريخي وتل الكيلاني ودير رايثو وحمام موسى، وفي رأس سدر ${cnt('hotel','Ras Sudr')} فندقًا وشواطئ مثل رأس مطارمة، وإلى الشمال قلعة الجندي.</p>`+
+        stats([[fmt(cnt('hotel','Ras Sudr')),'فندقًا في رأس سدر'],[fmt(cnt('hotel','El-Tor')),'فندقًا في الطور']]),
+   view:[[28.12,32.45],[29.98,33.95]], dlab:'', hl:[DI.tor,DI.sudr], layers:{historical:1,beach:1,religious:.9,hotel:.85,camp:.8},
+   labels:[[28.24,33.62,'ميناء الطور وتل الكيلاني',{s:'r',dx:9,dy:-4,pulse:1}],[28.257,33.627,'حمام موسى',{s:'r',dx:9,dy:12}],[29.583,32.712,'رأس سدر',{s:'r',dx:9,dy:-6}],[29.439,32.774,'رأس مطارمة',{s:'r',dx:9,dy:4}],[29.851,33.130,'قلعة الجندي',{s:'r',dx:9,dy:0}]]},
+
+  {short:'الخدمات',kicker:'الفصل 11 · الخدمات',title:'أين تتركز الخدمات؟',
+   html:`<p>شرم الشيخ ودهب وحدهما تضمان ${fmt(sharm+dahab)} خدمة، أي ${Math.round((sharm+dahab)/S.length*100)}% من إجمالي ${fmt(S.length)}. في المقابل، لا يتجاوز عدد الخدمات في أبو رديس وأبو زنيمة مجتمعين ${(byCity['Abu Rudeis']||0)+(byCity['Abu Zenima']||0)}، وهي فجوة تظهر عند تخطيط مسارات جديدة.</p>`+svBars,
+   view:[[27.62,32.45],[30.0,35.05]], dlab:'', hl:[], layers:{svc:.85},
+   legend:['hotel','camp','diving','company','bazaar','hospital'], labels:[]},
+
+  {short:'الملاءمة',kicker:'الفصل 12 · التحليل',title:'أين تصلح السياحة؟',
+   html:`<p>وفق تحليل الملاءمة السياحية، تقع نحو ${Math.round(hi/saTot*100)}% من مساحة المحافظة (${fmt(Math.round(hi))} كم²) في الفئتين العالية والأعلى ملاءمة. الفئة الأعلى وحدها لا تتجاوز ${fmt(Math.round(sa[5]))} كم²، أي ${f1(sa[5]/saTot*100)}% فقط.</p>`+suitSeg,
+   view:[[27.62,32.45],[30.0,35.05]], dlab:'', suit:1, hl:[], layers:{hotel:.9,camp:.6},
+   legend:['hotel','camp','#suit'], labels:[]},
+
+  {closing:1,short:'الختام',kicker:'الختام',title:'كمّل الاستكشاف في الويب ماب',
+   html:`<p>هذه الجولة جزء من أطلس South Sinai GeoTour التفاعلي. هناك تشغّل الطبقات بنفسك، وتبحث عن أي موقع، وتقارن الأقسام، وتخطط رحلات وإقامة حسب اهتمامك.</p>
+        <p class="credits"><b>فريق عمل المشروع</b></p><ul class="team">${TEAM.map(n=>`<li>${n}</li>`).join('')}</ul>
+        <p class="credits">المصادر: مواقع المشروع وخدماته (Excel / Geodatabase)، حدود الأقسام والسكان 2024، وتحليل الملاءمة (Suitability_Final).</p>`,
+   view:[[27.62,32.45],[30.0,35.05]], dlab:'name', hl:[], layers:{beach:.9,historical:.9,religious:.7,mountain:1,wadi:.7,protected:1}, labels:[]}
+  ];
+}
+const PN={'RAS Mohamed national park':'رأس محمد (1983)','Nabq protected area':'نبق (1992)','ABU Galum protected area':'أبو جلوم (1992)','Saint Catherine protectorate':'سانت كاترين (1988)','Taba protectorate':'طابا (1998)'};
+const SEA=[[28.85,32.88,'خليج السويس'],[28.95,34.86,'خليج العقبة'],[27.78,34.78,'البحر الأحمر']];
+
+/* ============ render story DOM ============ */
+function renderStory(){
+  const main=document.getElementById('story');
+  main.innerHTML=CH.map((c,i)=>`<section class="chapter${i===0?' on':''}" id="c${i}" data-i="${i}" aria-label="${c.short}">
+    <article class="card${c.cover?' cover':''}">
+      ${c.cover?`<img class="logo" src="logo.jpg" alt="" width="84" height="84"><p class="en">${c.en}</p>`:''}
+      <p class="kicker">${c.kicker}</p><h2>${c.title}</h2>${c.html}
+    </article></section>`).join('');
+  document.getElementById('cnt').textContent='1 / '+CH.length;
+}
+
+/* ============ theme ============ */
+function readTheme(){
+  const cs=getComputedStyle(document.documentElement), g=n=>cs.getPropertyValue(n).trim();
+  TH={sea:g('--sea'),land:g('--land'),hl:g('--hl'),edge:g('--edge'),grid:g('--grid'),label:g('--label'),halo:g('--halo'),c0:g('--c0'),c1:g('--c1'),gold:g('--gold'),ink:g('--ink')};
+}
+function hex(c){c=c.trim();if(c[0]==='#'){if(c.length===4)c='#'+[...c.slice(1)].map(x=>x+x).join('');return[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];}
+  const m=c.match(/[\d.]+/g);return m?[+m[0],+m[1],+m[2]]:[128,128,128];}
+function mix(a,b,t){const A=hex(a),B=hex(b);return `rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')})`;}
+
+/* ============ camera ============ */
+function measurePad(){
+  const mobile=W<=720;
+  if(mobile){
+    const card=document.querySelector('.chapter.on .card');
+    const h=card?card.getBoundingClientRect().height:H*.45;
+    pad={l:16,r:16,t:96,b:clamp(h+30,H*.3,H*.66)};
+  }else{
+    const col=Math.min(430,W-32)+Math.max(16,W*.02)+34;
+    pad={l:Math.min(60,W*.04),r:col,t:92,b:44};
+  }
+}
+function fit(b,p){
+  const [[la0,lo0],[la1,lo1]]=b;
+  const x0=PX(lo0),x1=PX(lo1),y0=PY(la1),y1=PY(la0);
+  const sc=Math.min((W-p.l-p.r)/(x1-x0),(H-p.t-p.b)/(y1-y0));
+  const cx=(x0+x1)/2, cy=(y0+y1)/2;
+  const px=p.l+(W-p.l-p.r)/2, py=p.t+(H-p.t-p.b)/2;
+  return {x:cx-(px-W/2)/sc, y:cy-(py-H/2)/sc, ls:Math.log(sc)};
+}
+function setTarget(i,snap){
+  const c=CH[i];measurePad();
+  const t=fit(c.view,pad);camT.x=t.x;camT.y=t.y;camT.ls=t.ls;
+  if(snap||REDUCE){cam.x=t.x;cam.y=t.y;cam.ls=t.ls;}
+}
+
+/* ============ state targets ============ */
+function applyChapter(i,snap){
+  const c=CH[i];state.active=i;
+  MAXPOP=Math.max(...DATA.dist.map(d=>d.pop));
+  const types=Object.keys(T);
+  state.target={};
+  for(const t of types){
+    let a=c.layers[t];
+    if(a==null && T[t][2]==='s') a=c.layers.svc||0;
+    state.target[t]=a||0;
+  }
+  state.hlT=DATA.dist.map((_,k)=>c.hl&&c.hl.includes(k)?1:0);
+  state.hasHl=!!(c.hl&&c.hl.length);
+  state.dlabT=c.dlab||'';
+  state.choroT=c.choro?1:0; state.protT=c.prot?1:0; state.suitT=c.suit?1:0;
+  if(snap){
+    for(const t of types)state.alpha[t]=state.target[t];
+    state.hl=state.hlT.slice();state.choro=state.choroT;state.prot=state.protT;state.suit=state.suitT;
+    state.dlabA=state.dlabT?1:0;state.dim=state.hasHl?1:0;
+  }
+  CH.forEach((ch,k)=>{if(state.lab[k]==null||snap)state.lab[k]=k===i?1:0;});
+  setTarget(i,snap);
+  buildLegend(c);
+}
+function buildLegend(c){
+  const lg=document.getElementById('legend');
+  let keys=c.legend;
+  if(!keys){
+    keys=Object.keys(c.layers).filter(t=>t!=='svc'&&c.layers[t]>0&&T[t]);
+    if(c.prot&&!keys.includes('protected'))keys.push('protected');
+  }
+  lg.innerHTML=keys.map(k=>{
+    if(k==='#suit')return [2,3,4,5].map(s=>`<span><i class="g" style="background:${SUIT_COL[s]}"></i>${SUIT_NM[s].split('·')[1].trim()}</span>`).join('');
+    const [n,col,,sh]=T[k];
+    const cls={c:'c',s:'s',d:'d',t:'t',r:'r'}[sh];
+    return `<span><i class="${cls}" style="background:${col};--lc:${col}"></i>${n}</span>`;
+  }).join('');
+}
+
+/* ============ drawing ============ */
+function sx(lon){return (PX(lon)-cam.x)*Math.exp(cam.ls)+W/2;}
+function sy(lat){return (PY(lat)-cam.y)*Math.exp(cam.ls)+H/2;}
+
+function popColor(pop){return mix(TH.c0,TH.c1,Math.sqrt(pop/MAXPOP));}
+
+function drawShape(sh,x,y,r){
+  ctx.beginPath();
+  if(sh==='c'||sh==='r'){ctx.arc(x,y,r,0,6.2832);}
+  else if(sh==='s'){ctx.rect(x-r*.85,y-r*.85,r*1.7,r*1.7);}
+  else if(sh==='d'){ctx.moveTo(x,y-r*1.25);ctx.lineTo(x+r*1.1,y);ctx.lineTo(x,y+r*1.25);ctx.lineTo(x-r*1.1,y);ctx.closePath();}
+  else if(sh==='t'){ctx.moveTo(x,y-r*1.2);ctx.lineTo(x+r*1.15,y+r*.9);ctx.lineTo(x-r*1.15,y+r*.9);ctx.closePath();}
+}
+function label(txt,x,y,o){
+  const size=o.size||13;
+  ctx.font=`${o.w||600} ${size}px 'IBM Plex Sans Arabic','Noto Kufi Arabic',Tahoma,sans-serif`;
+  ctx.textAlign=o.s==='l'?'right':o.s==='c'?'center':'left';
+  ctx.textBaseline='middle';
+  ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle=TH.halo;
+  ctx.strokeText(txt,x,y);ctx.fillStyle=o.color||TH.label;ctx.fillText(txt,x,y);
+}
+
+let tPrev=performance.now();
+function frame(now){
+  const dt=Math.min(.1,(now-tPrev)/1000);tPrev=now;
+  if(!DATA){requestAnimationFrame(frame);return;}
+  const k=REDUCE?1:1-Math.exp(-dt*3.4), k2=REDUCE?1:1-Math.exp(-dt*5);
+  cam.x+=(camT.x-cam.x)*k;cam.y+=(camT.y-cam.y)*k;cam.ls+=(camT.ls-cam.ls)*k;
+  for(const t in state.target)state.alpha[t]+=(state.target[t]-state.alpha[t])*k2;
+  state.hl=state.hl.map((v,i)=>v+(state.hlT[i]-v)*k2);
+  state.choro+=(state.choroT-state.choro)*k2;state.prot+=(state.protT-state.prot)*k2;state.suit+=(state.suitT-state.suit)*k2;
+  state.dlabA+=((state.dlabT?1:0)-state.dlabA)*k2;state.dim+=((state.hasHl?1:0)-state.dim)*k2;
+  CH.forEach((_,i)=>{state.lab[i]+=((i===state.active?1:0)-state.lab[i])*k2;});
+  draw(now/1000);
+  requestAnimationFrame(frame);
+}
+
+function draw(time){
+  const sc=Math.exp(cam.ls), zf=clamp(Math.sqrt(sc/SC0),.9,2.3);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle=TH.sea;ctx.fillRect(0,0,W,H);
+
+  /* graticule */
+  ctx.lineWidth=1;ctx.strokeStyle=TH.grid;ctx.fillStyle=TH.label;
+  ctx.font="500 10px 'Unbounded',sans-serif";ctx.textBaseline='middle';
+  const gs=sc>SC0*3?.25:.5;
+  const lonMin=(cam.x-(W/2)/sc)/KX, lonMax=(cam.x+(W/2)/sc)/KX;
+  const latTop=-(cam.y-(H/2)/sc), latBot=-(cam.y+(H/2)/sc);
+  ctx.beginPath();
+  for(let la=Math.ceil(latBot/gs)*gs;la<=latTop;la+=gs){const y=sy(la);ctx.moveTo(0,y);ctx.lineTo(W,y);}
+  for(let lo=Math.ceil(lonMin/gs)*gs;lo<=lonMax;lo+=gs){const x=sx(lo);ctx.moveTo(x,0);ctx.lineTo(x,H);}
+  ctx.stroke();
+  ctx.globalAlpha=.55;ctx.textAlign='left';
+  if(W>720){
+    for(let la=Math.ceil(latBot/gs)*gs;la<=latTop;la+=gs){ctx.fillText(la.toFixed(la%1?1:0)+'°N',8,sy(la)-7);}
+  }
+  ctx.globalAlpha=1;
+
+  /* suitability raster */
+  if(state.suit>.02&&suitImg){
+    const [[la0,lo0],[la1,lo1]]=DATA.suit.bounds;
+    ctx.globalAlpha=state.suit*.92;ctx.imageSmoothingEnabled=true;
+    ctx.drawImage(suitImg,sx(lo0),sy(la1),sx(lo1)-sx(lo0),sy(la0)-sy(la1));ctx.globalAlpha=1;
+  }
+
+  /* districts */
+  DATA.dist.forEach((d,i)=>{
+    const hl=state.hl[i]||0;
+    let col=mix(TH.land,popColor(d.pop),state.choro);
+    col=mix(col,TH.sea,.35*state.dim*(1-hl));
+    if(hl>.01)col=mix(col,TH.hl,hl*.55);
+    ctx.beginPath();
+    d.rings.forEach(r=>{r.forEach((p,j)=>{const x=sx(p[1]),y=sy(p[0]);j?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.closePath();});
+    ctx.globalAlpha=state.suit>.02?1-state.suit*.55:1;
+    ctx.fillStyle=col;ctx.fill();ctx.globalAlpha=1;
+    ctx.lineWidth=hl>.5?2:1.1;ctx.strokeStyle=hl>.5?TH.gold:TH.edge;ctx.lineJoin='round';ctx.stroke();
+  });
+
+  /* protectorate circles */
+  if(state.prot>.02){
+    DATA.prot.forEach(p=>{
+      const r=Math.sqrt(p.area/Math.PI)/111.2*sc;
+      ctx.beginPath();ctx.arc(sx(p.lon),sy(p.lat),r,0,6.2832);
+      ctx.globalAlpha=state.prot*.28;ctx.fillStyle='#2f9e57';ctx.fill();
+      ctx.globalAlpha=state.prot*.9;ctx.lineWidth=1.6;ctx.setLineDash([5,4]);ctx.strokeStyle='#2f9e57';ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+    });
+  }
+
+  /* points: services first, then tourism */
+  const drawSet=(arr,isS)=>{
+    for(let i=0;i<arr.length;i++){
+      const p=arr[i],t=p[0],a=state.alpha[t];
+      if(a<.02)continue;
+      const x=sx(p[3]),y=sy(p[2]);
+      if(x<-20||y<-20||x>W+20||y>H+20)continue;
+      const def=T[t];
+      const r=(isS?2.8:4.4)*(isS?Math.min(zf,1.9):zf);
+      ctx.globalAlpha=a;
+      drawShape(def[3],x,y,r);
+      if(def[3]==='r'){ctx.lineWidth=2;ctx.strokeStyle=def[1];ctx.stroke();ctx.fillStyle=TH.sea;ctx.globalAlpha=a*.45;ctx.fill();}
+      else{ctx.fillStyle=def[1];ctx.fill();ctx.lineWidth=isS?.8:1.4;ctx.strokeStyle=TH.halo.replace(/[\d.]+\)$/,'.9)');ctx.stroke();}
+    }
+    ctx.globalAlpha=1;
+  };
+  drawSet(DATA.svc,true);drawSet(DATA.tour,false);
+
+  /* hovered ring */
+  if(hover){ctx.beginPath();ctx.arc(sx(hover.p[3]),sy(hover.p[2]),9,0,6.2832);ctx.lineWidth=2.2;ctx.strokeStyle=TH.gold;ctx.stroke();}
+
+  /* district labels */
+  if(state.dlabA>.02){
+    const mode=state.dlabT||(state.dlabA>.02?state.lastMode:'');
+    if(state.dlabT)state.lastMode=state.dlabT;
+    DATA.dist.forEach((d,i)=>{
+      const x=sx(d.lon),y=sy(d.lat);
+      ctx.globalAlpha=state.dlabA;
+      label(d.ar,x,state.lastMode==='pop'?y-8:y,{s:'c',size:W<=720?12:15,w:700});
+      if(state.lastMode==='pop'){ctx.globalAlpha=state.dlabA*.9;label(fmt(d.pop),x,y+(W<=720?8:10),{s:'c',size:W<=720?10.5:12,w:500,color:TH.ink});}
+    });
+    ctx.globalAlpha=1;
+  }
+
+  /* sea labels */
+  ctx.globalAlpha=.5;
+  SEA.forEach(s=>{label(s[2],sx(s[1]),sy(s[0]),{s:'c',size:W<=720?11:13,w:500,color:TH.label});});
+  ctx.globalAlpha=1;
+
+  /* chapter labels */
+  CH.forEach((c,i)=>{
+    const a=state.lab[i];if(a<.03||!c.labels.length)return;
+    c.labels.forEach(l=>{
+      const x=sx(l[1]),y=sy(l[0]),o=l[3]||{};
+      ctx.globalAlpha=a;
+      ctx.beginPath();ctx.arc(x,y,3.2,0,6.2832);ctx.fillStyle=TH.gold;ctx.fill();ctx.lineWidth=1.4;ctx.strokeStyle=TH.halo;ctx.stroke();
+      if(o.pulse&&!REDUCE){const ph=(time%1.8)/1.8;ctx.beginPath();ctx.arc(x,y,5+ph*16,0,6.2832);ctx.globalAlpha=a*(1-ph)*.8;ctx.lineWidth=2;ctx.strokeStyle=TH.gold;ctx.stroke();ctx.globalAlpha=a;}
+      label(l[2],x+(o.dx||0),y+(o.dy||0),{s:o.s||'r',size:W<=720?12:13.5});
+    });
+    ctx.globalAlpha=1;
+  });
+
+  /* protectorate captions */
+  if(state.prot>.05){
+    ctx.globalAlpha=state.prot;
+    DATA.prot.forEach(p=>{const r=Math.sqrt(p.area/Math.PI)/111.2*sc;
+      const nm=(PN[p.n]||p.n).replace(/ \(\d+\)/,'');
+      label(nm,sx(p.lon),sy(p.lat)+(r>26?0:r+12),{s:'c',size:12.5,w:700});});
+    ctx.globalAlpha=1;
+  }
+}
+/* ============ resize ============ */
+function resize(){
+  W=window.innerWidth;H=window.innerHeight;DPR=Math.min(2,window.devicePixelRatio||1);
+  const cv=document.getElementById('map');cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
+  if(!DATA)return;
+  measurePad();
+  const full=fit(CH[0].view,pad);SC0=Math.exp(full.ls);
+  setTarget(state.active,false);
+}
+
+/* ============ tooltip ============ */
+const tip=document.getElementById('tip');
+function onMove(e){
+  if(!DATA)return;
+  const r=document.getElementById('map').getBoundingClientRect();
+  const mx=e.clientX-r.left,my=e.clientY-r.top;
+  let best=null,bd=11*11;
+  const scan=(arr)=>{for(let i=0;i<arr.length;i++){const p=arr[i];if(state.alpha[p[0]]<.4)continue;
+    const dx=sx(p[3])-mx,dy=sy(p[2])-my,d=dx*dx+dy*dy;if(d<bd){bd=d;best={p};}}};
+  scan(DATA.svc);scan(DATA.tour);
+  hover=best;
+  if(!best){tip.hidden=true;return;}
+  tip.innerHTML=`<b>${best.p[1].replace(/</g,'&lt;')}</b><small>${T[best.p[0]][0]}</small>`;
+  tip.hidden=false;
+  const w=tip.offsetWidth,h=tip.offsetHeight;
+  let x=e.clientX+14,y=e.clientY+14;
+  if(x+w>window.innerWidth-8)x=e.clientX-w-14;
+  if(y+h>window.innerHeight-8)y=e.clientY-h-14;
+  tip.style.left=x+'px';tip.style.top=y+'px';
+}
+
+/* ============ scroll sync ============ */
+function setupScroll(){
+  const secs=[...document.querySelectorAll('.chapter')];
+  const io=new IntersectionObserver(es=>{
+    es.forEach(e=>{if(e.isIntersecting){
+      const i=+e.target.dataset.i;
+      secs.forEach(s=>s.classList.toggle('on',s===e.target));
+      if(i!==state.active||!state.target){activate(i);}
+    }});
+  },{rootMargin:'-48% 0px -48% 0px',threshold:0});
+  secs.forEach(s=>io.observe(s));
+  const upd=()=>{
+    const mx=document.documentElement.scrollHeight-window.innerHeight;
+    document.getElementById('bar').style.width=(mx>0?window.scrollY/mx*100:0)+'%';
+  };
+  window.addEventListener('scroll',upd,{passive:true});upd();
+  const go=d=>{const i=clamp(state.active+d,0,CH.length-1);secs[i].scrollIntoView({behavior:REDUCE?'auto':'smooth',block:'start'});};
+  document.getElementById('prev').onclick=()=>go(-1);
+  document.getElementById('next').onclick=()=>go(1);
+}
+function activate(i){
+  applyChapter(i,false);
+  document.getElementById('cnt').textContent=(i+1)+' / '+CH.length;
+  document.getElementById('curTitle').textContent=CH[i].short;
+  document.getElementById('prev').disabled=i===0;
+  document.getElementById('next').disabled=i===CH.length-1;
+}
+
+/* ============ boot ============ */
+async function boot(){
+  resize();readTheme();
+  try{
+    const r=await fetch('data.json');if(!r.ok)throw new Error(r.status);
+    DATA=await r.json();
+  }catch(err){
+    document.getElementById('loading').textContent='تعذّر تحميل بيانات الخريطة. أعد تحميل الصفحة.';return;
+  }
+  ctx=document.getElementById('map').getContext('2d');
+  buildChapters();renderStory();
+  const im=new Image();im.onload=()=>{suitImg=im;};im.src='suit.png';
+  document.getElementById('loading').remove();
+  resize();
+  applyChapter(0,true);
+  document.getElementById('prev').disabled=true;
+  document.getElementById('curTitle').textContent=CH[0].short;
+  setupScroll();
+  window.addEventListener('pointermove',onMove,{passive:true});
+  window.addEventListener('pointerdown',onMove,{passive:true});
+  document.getElementById('map').addEventListener('pointerleave',()=>{hover=null;tip.hidden=true;});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{resize();});
+  requestAnimationFrame(frame);
+}
+window.addEventListener('resize',()=>{resize();});
+try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readTheme);}catch(e){}
+new MutationObserver(readTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+boot();
+</script>
+
+</body></html>
