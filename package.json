@@ -1,0 +1,19 @@
+{
+  "name": "south-sinai-geotour",
+  "version": "1.0.0",
+  "description": "South Sinai GeoTour interactive atlas",
+  "author": "South Sinai GeoTour Team",
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "44.11.6",
+    "electron-builder": "^26.15.0"
+  },
+  "build": {
+    "appId": "io.github.southsinaigeotour",
+    "productName": "South Sinai GeoTour",
+    "files": ["main.js", "index.html", "icon-512.png"],
+    "directories": { "output": "dist" },
+    "win": { "target": "nsis", "icon": "icon-512.png" },
+    "nsis": { "artifactName": "SouthSinaiGeoTour-Setup.exe", "createDesktopShortcut": true }
+  }
+}
